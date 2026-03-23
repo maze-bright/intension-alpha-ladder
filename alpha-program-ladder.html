@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alpha Program Architecture — Intension</title>
+<style>
+  :root {
+    --bg-primary: #161210;
+    --bg-secondary: #1E1B17;
+    --bg-card: rgba(45,55,35,0.4);
+    --bg-card-alt: rgba(38,48,30,0.5);
+    --olive: #4A5C3A;
+    --olive-muted: rgba(74,92,58,0.3);
+    --wood: #8B6B4A;
+    --wood-light: #A68560;
+    --wood-muted: rgba(139,107,74,0.25);
+    --text-primary: #F0E6D8;
+    --text-secondary: #B5A594;
+    --accent: #E0922A;
+    --accent-hover: #F0A23A;
+    --accent-gold: #D4A843;
+    --beige: #F5EDE0;
+    --beige-muted: #D8CCBB;
+    --border: #332E28;
+    --border-light: #3D3830;
+    --connector: #665C50;
+    --level1-bg: rgba(40,50,30,0.5);
+    --level6-bg: rgba(22,20,16,0.95);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    padding: 40px 24px 80px;
+    max-width: 1100px;
+    margin: 0 auto;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  header h1 {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 32px;
+    font-weight: 400;
+    color: var(--text-primary);
+    letter-spacing: -0.5px;
+  }
+  header p {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 8px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  /* --- Ladder levels --- */
+  .level {
+    position: relative;
+    margin-bottom: 0;
+    padding: 28px 32px;
+    border-radius: 12px;
+    transition: box-shadow 0.25s, background 0.25s;
+    cursor: pointer;
+  }
+  .level.highlighted {
+    box-shadow: 0 0 0 1px var(--accent), 0 4px 24px rgba(201,160,80,0.12);
+  }
+  .level.dimmed { opacity: 0.3; }
+  .level.dimmed.highlighted { opacity: 1; }
+
+  .level-tag {
+    display: inline-block;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .level-title {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+
+  /* Connector lines between levels */
+  .connector {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 36px;
+    position: relative;
+  }
+  .connector::before {
+    content: '';
+    width: 1px;
+    height: 100%;
+    background: var(--connector);
+    display: block;
+  }
+  .connector .arrow {
+    position: absolute;
+    bottom: -1px;
+    width: 0; height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--connector);
+  }
+
+  /* --- Level 1: Seed Story --- */
+  .level-1 { background: var(--level1-bg); border: 1px solid var(--border); border-radius: 12px; }
+  .level-1 .level-tag { color: var(--accent); }
+  .level-1 .level-title { color: var(--text-primary); font-family: 'Georgia', 'Times New Roman', serif; font-size: 22px; }
+  .level-1 .seed-quote {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: rgba(197,184,168,0.75);
+    font-style: italic;
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+
+  /* --- Level 2: Two Proofs --- */
+  .proofs-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .proof-card {
+    background: var(--wood-muted);
+    border: 1px solid var(--wood);
+    border-radius: 10px;
+    padding: 20px 24px;
+    text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .proof-card:hover { border-color: var(--accent); box-shadow: 0 0 16px rgba(201,160,80,0.08); }
+  .proof-card .proof-label {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .proof-card .proof-text {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--beige);
+  }
+  .proof-card .proof-metric {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+  }
+
+  /* --- Level 3: Evidence --- */
+  .evidence-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .evidence-card {
+    background: var(--olive-muted);
+    border: 1px solid var(--olive);
+    border-radius: 10px;
+    padding: 18px 20px;
+    text-align: center;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .evidence-card:hover { border-color: var(--accent); box-shadow: 0 0 16px rgba(201,160,80,0.08); }
+  .evidence-card .ev-name {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--beige);
+  }
+  .evidence-card .ev-desc {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    font-weight: 400;
+  }
+  .evidence-card .ev-owner {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 400;
+    margin-top: 8px;
+  }
+
+  /* --- Level 4: Benchmarks --- */
+  .benchmarks-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 12px;
+  }
+  .bench-track {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    position: relative;
+    background: var(--bg-card);
+  }
+  .bench-track.gated {
+    border-style: dashed;
+    border-color: var(--accent);
+  }
+  .bench-track .track-label {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .bench-track .track-title {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+  }
+  .bench-track .track-desc {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-weight: 400;
+    margin-bottom: 12px;
+  }
+  .bench-track .track-owner {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 400;
+  }
+
+  .hypothesis-chain {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .hyp-node {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 28px;
+    border-radius: 6px;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-primary);
+    background: rgba(42,37,32,0.8);
+    border: 1px solid var(--border-light);
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .hyp-node:hover { background: var(--accent); color: var(--bg-primary); border-color: var(--accent); box-shadow: 0 0 12px rgba(224,146,42,0.3); }
+  .hyp-arrow {
+    font-size: 14px;
+    color: var(--connector);
+    font-weight: 300;
+  }
+  .bench-track.gated .hyp-node { background: rgba(30,27,23,0.9); border-color: var(--border-light); }
+  .bench-track.gated .hyp-node:hover { background: var(--accent); color: var(--bg-primary); border-color: var(--accent); }
+
+  .gate-badge {
+    display: inline-block;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: rgba(201,160,80,0.15);
+    color: var(--accent);
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-top: 8px;
+    border: 1px solid rgba(201,160,80,0.25);
+  }
+
+  /* --- Level 5: Checkpoint --- */
+  .timebox-chain {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  .timebox-node {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px; height: 34px;
+    border-radius: 8px;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-primary);
+    background: rgba(42,37,32,0.6);
+    border: 1px solid var(--border);
+    padding: 0 12px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .timebox-node:hover { background: var(--accent); color: var(--bg-primary); border-color: var(--accent); box-shadow: 0 0 10px rgba(201,160,80,0.2); }
+  .timebox-arrow {
+    font-size: 16px;
+    color: var(--connector);
+    font-weight: 300;
+  }
+  .level-5 .track-owner {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 400;
+    margin-top: 10px;
+  }
+
+  /* --- Level 6: Foundation --- */
+  .level-6 { background: var(--level6-bg); border: 1px solid var(--border); border-radius: 12px; }
+  .level-6 .level-tag { color: var(--accent); }
+  .level-6 .level-title { font-family: 'Georgia', 'Times New Roman', serif; color: var(--text-primary); }
+  .level-6 .foundation-subtitle {
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    margin-bottom: 14px;
+    letter-spacing: 1px;
+  }
+  .cascade-chain {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .cascade-node {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px; height: 32px;
+    border-radius: 8px;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--bg-primary);
+    background: var(--accent);
+    padding: 0 10px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+  }
+  .cascade-node:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(201,160,80,0.2); }
+  .cascade-arrow {
+    font-size: 14px;
+    color: var(--connector);
+    font-weight: 300;
+  }
+
+  /* Dashed gate connector */
+  .gate-connector {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 28px;
+    position: relative;
+  }
+  .gate-connector::before {
+    content: '';
+    width: 1px;
+    height: 100%;
+    background: repeating-linear-gradient(to bottom, var(--accent) 0, var(--accent) 4px, transparent 4px, transparent 8px);
+    display: block;
+  }
+  .gate-label {
+    position: absolute;
+    right: calc(50% + 14px);
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* --- Tooltip --- */
+  .tooltip {
+    position: fixed;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.6;
+    padding: 12px 16px;
+    border-radius: 8px;
+    max-width: 260px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+  }
+  .tooltip.visible { opacity: 1; }
+
+  /* --- Legend --- */
+  .legend {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 36px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'SF Mono', 'Courier New', monospace;
+    font-size: 10px;
+    color: var(--text-secondary);
+    font-weight: 400;
+    letter-spacing: 0.5px;
+  }
+  .legend-swatch {
+    width: 16px; height: 10px;
+    border-radius: 3px;
+  }
+  .legend-line {
+    width: 20px; height: 0;
+    border-top: 1px solid var(--connector);
+  }
+  .legend-line.dashed {
+    border-top: 1px dashed var(--accent);
+  }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    body { padding: 24px 12px 60px; }
+    .proofs-row, .benchmarks-row { grid-template-columns: 1fr; }
+    .evidence-row { grid-template-columns: 1fr; }
+    header h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Alpha Program Architecture</h1>
+  <p>Intension &mdash; click any level to trace its connections</p>
+</header>
+
+<div id="ladder">
+
+  <!-- LEVEL 1: Two Proofs (was Level 2, now the top) -->
+  <div class="level level-2" data-level="1"
+       data-tip="The two North Star behaviors we need Alpha users to demonstrate.">
+    <span class="level-tag">What we&rsquo;re proving</span>
+    <div class="level-title">Two North Stars</div>
+    <div class="proofs-row">
+      <div class="proof-card" data-tip="NS1: Do users come back voluntarily? Measured by stats checks per user per week.">
+        <div class="proof-label">NS1</div>
+        <div class="proof-text">&ldquo;People check daily&rdquo;</div>
+        <div class="proof-metric">Stats Checks / Week</div>
+      </div>
+      <div class="proof-card" data-tip="NS2: Do users actively teach the model by setting intentions? Measured by intentions set per user per week.">
+        <div class="proof-label">NS2</div>
+        <div class="proof-text">&ldquo;People teach the model&rdquo;</div>
+        <div class="proof-metric">Intentions Set / Week</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><span class="arrow"></span></div>
+
+  <!-- LEVEL 3 -->
+  <div class="level level-3" data-level="2"
+       data-tip="Three evidence sources that feed the North Star proofs. Quantitative (People DB, Metrics) and qualitative (Observation Log).">
+    <span class="level-tag">Level 3 &mdash; Evidence</span>
+    <div class="level-title">What feeds the proofs</div>
+    <div class="evidence-row">
+      <div class="evidence-card" data-tip="Per-user behavioral numbers: session counts, intentions set, features used.">
+        <div class="ev-name">People DB</div>
+        <div class="ev-desc">Per-user numbers</div>
+        <div class="ev-owner"></div>
+      </div>
+      <div class="evidence-card" data-tip="Qualitative stories from user sessions: quotes, moments of delight, confusion points, feature requests.">
+        <div class="ev-name">Observation Log</div>
+        <div class="ev-desc">Qualitative stories</div>
+        <div class="ev-owner"></div>
+      </div>
+      <div class="evidence-card" data-tip="Weekly aggregate metrics across the Alpha cohort: retention, engagement, model accuracy.">
+        <div class="ev-name">Metrics</div>
+        <div class="ev-desc">Weekly aggregates</div>
+        <div class="ev-owner"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><span class="arrow"></span></div>
+
+  <!-- LEVEL 4 -->
+  <div class="level level-4" data-level="3"
+       data-tip="Two hypothesis tracks being tested. Growth runs in parallel (H0-H5) but is gated by P1 validation. Product/ML runs sequentially (Ardra's cascade).">
+    <span class="level-tag">Level 4 &mdash; Benchmarks</span>
+    <div class="level-title">What we&rsquo;re testing</div>
+    <div class="benchmarks-row">
+      <div class="bench-track gated">
+        <div class="track-label">Growth Track</div>
+        <div class="track-title">H0 &ndash; H5</div>
+        <div class="track-desc">Parallel by stage</div>
+        <div class="hypothesis-chain">
+          <span class="hyp-node" data-tip="H0: Baseline — do users even open the app?">H0</span>
+          <span class="hyp-arrow">&bull;</span>
+          <span class="hyp-node" data-tip="H1: Do users return after Day 1?">H1</span>
+          <span class="hyp-arrow">&bull;</span>
+          <span class="hyp-node" data-tip="H2: Do users engage with core features?">H2</span>
+          <span class="hyp-arrow">&bull;</span>
+          <span class="hyp-node" data-tip="H3: Do users develop a habit pattern?">H3</span>
+          <span class="hyp-arrow">&bull;</span>
+          <span class="hyp-node" data-tip="H4: Do users share or advocate?">H4</span>
+          <span class="hyp-arrow">&bull;</span>
+          <span class="hyp-node" data-tip="H5: Does engagement compound over time?">H5</span>
+        </div>
+        <div class="track-owner"></div>
+        <div class="gate-badge">Gated by P1</div>
+      </div>
+      <div class="bench-track">
+        <div class="track-label">Product / ML Track</div>
+        <div class="track-title">P1 &ndash; P5</div>
+        <div class="track-desc">Sequential &mdash; Ardra&rsquo;s cascade</div>
+        <div class="hypothesis-chain">
+          <span class="hyp-node" data-tip="P1: Are the scores real? Metric validation.">P1</span>
+          <span class="hyp-arrow">&rarr;</span>
+          <span class="hyp-node" data-tip="P2: What inputs matter? Feature discovery.">P2</span>
+          <span class="hyp-arrow">&rarr;</span>
+          <span class="hyp-node" data-tip="P3: Can we improve model accuracy?">P3</span>
+          <span class="hyp-arrow">&rarr;</span>
+          <span class="hyp-node" data-tip="P4: Can we improve prompt quality?">P4</span>
+          <span class="hyp-arrow">&rarr;</span>
+          <span class="hyp-node" data-tip="P5: Can the model learn on-device?">P5</span>
+        </div>
+        <div class="track-owner"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><span class="arrow"></span></div>
+
+  <!-- LEVEL 5 -->
+  <div class="level level-5" data-level="4"
+       data-tip="The execution rhythm. Five 2-week timeboxes structure all testing and evidence collection.">
+    <span class="level-tag">Level 5 &mdash; Checkpoint</span>
+    <div class="level-title">Roadmap &mdash; 2-week timeboxes</div>
+    <div class="timebox-chain">
+      <span class="timebox-node" data-tip="Timebox 1: Setup, baseline metrics, onboard Alpha cohort.">TB1</span>
+      <span class="timebox-arrow">&rarr;</span>
+      <span class="timebox-node" data-tip="Timebox 2: First engagement cycle, P1 validation begins.">TB2</span>
+      <span class="timebox-arrow">&rarr;</span>
+      <span class="timebox-node" data-tip="Timebox 3: Midpoint check, iterate on model and growth.">TB3</span>
+      <span class="timebox-arrow">&rarr;</span>
+      <span class="timebox-node" data-tip="Timebox 4: Deepening engagement, P3-P4 underway.">TB4</span>
+      <span class="timebox-arrow">&rarr;</span>
+      <span class="timebox-node" data-tip="Timebox 5: Final synthesis, investor-ready evidence package.">TB5</span>
+    </div>
+    <div class="track-owner"></div>
+  </div>
+
+  <div class="gate-connector">
+    <span class="gate-label">P1 gates Growth Track</span>
+  </div>
+
+  <!-- LEVEL 6 -->
+  <div class="level level-6" data-level="5"
+       data-tip="The foundational question: are the scores real? Ardra's cascade validates from metrics up to federated learning. Everything above depends on this.">
+    <span class="level-tag">Level 6 &mdash; Foundation</span>
+    <div class="level-title">&ldquo;Are the scores real?&rdquo;</div>
+    <div class="foundation-subtitle">Ardra&rsquo;s cascade</div>
+    <div class="cascade-chain">
+      <span class="cascade-node" data-tip="Validate that the metrics we track actually measure what we think they measure.">Validate metrics</span>
+      <span class="cascade-arrow">&rarr;</span>
+      <span class="cascade-node" data-tip="Discover which inputs most influence the scores — feature importance analysis.">Discover inputs</span>
+      <span class="cascade-arrow">&rarr;</span>
+      <span class="cascade-node" data-tip="Optimize the ML models based on validated metrics and discovered inputs.">Optimize models</span>
+      <span class="cascade-arrow">&rarr;</span>
+      <span class="cascade-node" data-tip="Refine prompts used in the intention-setting flow for better user outcomes.">Optimize prompts</span>
+      <span class="cascade-arrow">&rarr;</span>
+      <span class="cascade-node" data-tip="Enable the model to learn on-device without sending data to the cloud — the end goal.">Federated learning</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-line"></div> Feeds into</div>
+  <div class="legend-item"><div class="legend-line dashed"></div> Gated dependency</div>
+  <div class="legend-item"><span style="font-size:13px;color:var(--accent);">&rarr;</span> Sequential</div>
+  <div class="legend-item"><span style="font-size:13px;color:var(--connector);">&bull;</span> Parallel</div>
+</div>
+
+<!-- Tooltip element -->
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(function() {
+  const tooltip = document.getElementById('tooltip');
+  const levels = document.querySelectorAll('.level');
+
+  // Dependency map: clicking a level highlights itself + what it feeds / is fed by
+  const feedsUp = {
+    5: [4, 3],
+    4: [3, 2],
+    3: [2, 1],
+    2: [1],
+    1: []
+  };
+  const feedsDown = {
+    1: [2],
+    2: [3],
+    3: [4],
+    4: [5],
+    5: []
+  };
+
+  let activeLvl = null;
+
+  levels.forEach(lvl => {
+    lvl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const n = parseInt(lvl.dataset.level);
+      if (activeLvl === n) {
+        clearHighlight();
+        activeLvl = null;
+        return;
+      }
+      activeLvl = n;
+      applyHighlight(n);
+    });
+  });
+
+  document.addEventListener('click', () => {
+    clearHighlight();
+    activeLvl = null;
+  });
+
+  function applyHighlight(n) {
+    const related = new Set([n, ...feedsUp[n], ...feedsDown[n]]);
+    levels.forEach(lvl => {
+      const ln = parseInt(lvl.dataset.level);
+      if (related.has(ln)) {
+        lvl.classList.add('highlighted');
+        lvl.classList.remove('dimmed');
+      } else {
+        lvl.classList.add('dimmed');
+        lvl.classList.remove('highlighted');
+      }
+    });
+  }
+
+  function clearHighlight() {
+    levels.forEach(lvl => {
+      lvl.classList.remove('highlighted', 'dimmed');
+    });
+  }
+
+  // Tooltip
+  const tipTargets = document.querySelectorAll('[data-tip]');
+  tipTargets.forEach(el => {
+    el.addEventListener('mouseenter', (e) => {
+      const text = el.getAttribute('data-tip');
+      if (!text) return;
+      tooltip.textContent = text;
+      tooltip.classList.add('visible');
+      positionTooltip(e);
+    });
+    el.addEventListener('mousemove', positionTooltip);
+    el.addEventListener('mouseleave', () => {
+      tooltip.classList.remove('visible');
+    });
+  });
+
+  function positionTooltip(e) {
+    const pad = 12;
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    const tw = tooltip.offsetWidth;
+    const th = tooltip.offsetHeight;
+    if (x + tw > window.innerWidth - pad) x = e.clientX - tw - pad;
+    if (y + th > window.innerHeight - pad) y = e.clientY - th - pad;
+    tooltip.style.left = x + 'px';
+    tooltip.style.top = y + 'px';
+  }
+})();
+</script>
+
+</body>
+</html>
